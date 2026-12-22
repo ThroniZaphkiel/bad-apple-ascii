@@ -131,12 +131,7 @@ python bad_apple.py --guion touhou
 En el video original las siluetas pasan de un personaje a otro sin decir quién es quién. Con el guion, cada una se dibuja con un símbolo que la representa: Sakuya está hecha de cuchillos (`†`), Ran de nueves (`9`, por sus colas) y Flandre de cristales (`♦`) con los colores de sus alas.
 
 - Siempre se rellena el personaje, aunque el video cambie entre negro sobre blanco y blanco sobre negro.
-- De uno a otro, una franja de luz cruza la silueta y cambia los símbolos a su paso.
-- Lo que se mueve deja una estela: se nota en la espada de Youmu, la guadaña de Komachi o la escoba de Marisa.
-- Detrás de algunos personajes hay danmaku (anillos, espirales o pétalos) que sale al ritmo de la canción, a 138 pulsos por minuto.
-- El nombre se escribe en una esquina al entrar cada personaje, como al declarar una *spell card*.
-
-Con `--no-efectos` quedan solo los símbolos, los colores y los cambios de personaje.
+- De uno a otro no hay corte: los símbolos nuevos van apareciendo entre los viejos mientras cambia el color.
 
 <details>
 <summary><b>Todos los personajes y sus símbolos</b></summary>
@@ -276,7 +271,6 @@ IMAGEN
 --sensibilidad N        Estilo bordes: más bajo = más contornos. Def.: 30
 --guion NOMBRE          Símbolo y color según el personaje: touhou o un .json
 --no-guion              Anula el guion puesto en el archivo
---efectos / --no-efectos          Estela, degradado, danmaku y rótulos del guion
 --multicolor / --no-multicolor    Cada carácter con el color del video
 
 APARIENCIA
@@ -344,7 +338,7 @@ Los saltos funcionan también en pausa: se queda en pausa mostrando el nuevo pun
    - **braille:** el video se reescala a 2x4 píxeles por carácter. Cada punto se enciende si supera su umbral (una trama de Bayer de 2x4 que simula grises). Los 8 puntos se combinan con aritmética de enteros grandes, sin recorrer píxel a píxel.
    - **bloques:** el video se reescala a 1x2 píxeles por carácter. En la terminal, el píxel de arriba es el color de *fondo* del carácter y el de abajo el de un `▄` (o un espacio si son iguales). Al exportar, como los subtítulos no tienen fondo por carácter, se dibujan dos capas: `█` con el color de arriba y encima `▄` con el de abajo, con un contorno del mismo color para que no se vean costuras. En la ventana, cada medio bloque es exactamente un píxel, así que se dibuja como una imagen (`PhotoImage`) ampliada: se ve igual, sin las rayas que dejan algunas fuentes, y va unas 5-10 veces más rápido que con texto.
    - **multicolor:** el color se reduce a 512 tonos y los caracteres seguidos del mismo color se agrupan para dibujarlos de una vez.
-   - **guion** (clase `ConversorGuion`): es el estilo brillo con una tabla de 256 entradas por tramo. El número de cuadro dice qué tramo toca, así que al saltar con las flechas sale siempre el personaje correcto. Cada celda lleva además una clase (estela, borde, relleno, luz, danmaku o rótulo) que decide su color. La estela guarda el brillo del cuadro anterior y lo apaga un 20 % por cuadro; el danmaku se calcula solo a partir del segundo, así que al saltar cada bala queda donde le toca.
+   - **guion** (clase `ConversorGuion`): es el estilo brillo con una tabla de 256 entradas por tramo. El número de cuadro dice qué tramo toca, así que al saltar con las flechas sale siempre el personaje correcto. En las transiciones se mezclan la tabla vieja y la nueva en un orden aleatorio fijo.
 
 4. **Precarga** (opcional). Los cuadros convertidos se guardan comprimidos en `.cache_ascii\`. Hay una caché distinta por cada combinación de ajustes.
 
@@ -455,7 +449,7 @@ sudo apt install python3-tk
 ## 14. Historial de cambios e ideas
 
 **v3.2** (2026-12-22)
-- [x] Guion: con `--guion touhou`, cada personaje de Bad Apple!! se dibuja con su propio símbolo y color, con estela, danmaku al ritmo de la canción, rótulos y transiciones de luz. También acepta guiones propios en `.json`. Funciona en ventana, terminal y al exportar.
+- [x] Guion: con `--guion touhou`, cada personaje de Bad Apple!! se dibuja con su propio símbolo y color, con transiciones suaves. También acepta guiones propios en `.json`. Funciona en ventana, terminal y al exportar.
 
 **v3.1** (2026-11-21)
 - [x] Estilo nuevo: medios bloques (`▀ ▄`) con `--estilo bloques`. Dobla las filas y, con `--multicolor`, cada carácter lleva dos colores. Funciona en ventana, terminal y al exportar.

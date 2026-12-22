@@ -148,12 +148,6 @@ Formato:
    Nota ........ Si la fuente no tiene un símbolo del mismo ancho que las
                  letras, la ventana lo cambia por otro parecido († por +).
 
- EFECTOS                   |  --efectos  /  --no-efectos
-   Defecto ..... True
-   Qué hace .... Solo con GUION: estela al moverse, degradado en la silueta,
-                 danmaku de fondo al ritmo de la canción y el nombre de cada
-                 personaje al entrar.
-
  FPS                       |  --fps N
    Defecto ..... None (usa los FPS del video, con un máximo de 60)
    Rango ....... 10 - 60
@@ -716,8 +710,7 @@ Cada preset tiene:
       relleno .... un solo carácter (un espacio deja la pantalla vacía)
       color ...... "#rrggbb", un nombre de color o "arcoiris"
       invertir ... true si la silueta es negra sobre fondo blanco (opcional)
-      nombre ..... el rótulo que se escribe al empezar el tramo (opcional)
-      danmaku .... "anillos", "espiral" o "petalos" de fondo (opcional)
+      nombre ..... solo para orientarte tú; no sale en pantalla (opcional)
 
   > COMANDO
       python bad_apple.py "mi video.mp4" --guion mi_guion.json

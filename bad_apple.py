@@ -72,6 +72,7 @@ RETRASO_AUDIO  = 0.0         # ajuste fino (s): súbelo si el sonido va adelanta
 EN_TERMINAL    = False       # True = dibuja en la consola, no en ventana
 MULTICOLOR     = False       # True = cada carácter con el color del video
 GUION          = None        # "touhou" = cada personaje con su símbolo y color
+EFECTOS        = True        # efectos del guion: estela, degradado, danmaku y rótulos
 BUCLE          = False       # True = vuelve a empezar al terminar
 AJUSTE_AUTO    = True        # True = la letra se adapta al tamaño disponible
 PRECARGAR      = False       # True = convierte todo antes de reproducir
@@ -561,17 +562,33 @@ GUIONES = {
 }
 DURACION_GUION = {"touhou": 219}   # segundos del video para el que se escribió
 RAMPA_GUION = " .:-=+*"  # bordes suaves de la silueta; al final va el relleno
-TRANSICION = 0.45        # segundos que tarda en pasar de un tramo al siguiente
+TRANSICION = 0.6         # segundos que tarda la luz en cruzar al cambiar de tramo
+ESTELA = 0.80            # brillo que conserva la estela de un cuadro (a 30 fps)
+PULSO = (138.0, 0.13)     # pulsos por minuto de la canción y segundo del primero
+# Balas que se mueven detrás de algunos personajes, al ritmo de la canción:
+# (patrón, carácter). Patrones: "anillos", "espiral" y "petalos".
+DANMAKU = {
+    "touhou": {
+        "Reimu": ("anillos", "o"), "Marisa": ("espiral", "*"), "Remilia": ("anillos", "o"),
+        "Sakuya": ("anillos", "|"), "Flandre": ("espiral", "o"), "Yuyuko": ("petalos", "'"),
+        "Mokou": ("espiral", "^"), "Kaguya": ("anillos", "o"), "Prismriver": ("petalos", "~"),
+        "Sanae": ("espiral", "*"), "Yukari": ("espiral", "o"), "Tenshi": ("anillos", "o"),
+        "Aya": ("petalos", "~"), "Suika": ("anillos", "o"), "Alice": ("espiral", "o"),
+        "Yuuka": ("petalos", "*"), "Reimu PC-98": ("anillos", "o"),
+    },
+}
 FRANJAS_ARCOIRIS = 18    # columnas de color del arcoíris
 SUSTITUTOS = {"†": "+", "♦": "#", "♪": "d", "♥": "&", "☼": "*"}  # si la fuente no los alinea
 
 
 def cargar_guion(nombre):
     """Lee un guion incluido o un .json: [{"desde": 0, "relleno": "$",
-    "color": "#ff6b7d", "invertir": true, "nombre": "Reimu"}, ...]"""
+    "color": "#ff6b7d", "invertir": true, "nombre": "Reimu",
+    "danmaku": "anillos"}, ...]"""
     claves = ("desde", "nombre", "relleno", "color", "invertir")
     if nombre in GUIONES:
-        return [dict(zip(claves, t)) for t in GUIONES[nombre]]
+        balas = DANMAKU.get(nombre, {})
+        return [dict(zip(claves, t), danmaku=balas.get(t[1])) for t in GUIONES[nombre]]
     if not os.path.isfile(nombre):
         sys.exit(f"No encuentro el guion {nombre!r}. Usa {', '.join(GUIONES)} "
                  "o la ruta de un archivo .json.")
@@ -587,7 +604,12 @@ def cargar_guion(nombre):
                 raise ValueError(f"color no válido: {t['color']!r}")
             if len(t["relleno"]) != 1:
                 raise ValueError(f"el relleno debe ser un solo carácter: {t['relleno']!r}")
-            tramos.append({"desde": float(t["desde"]), "nombre": str(t.get("nombre", "")),
+            danmaku = t.get("danmaku")
+            if danmaku is not None:
+                if danmaku not in ("anillos", "espiral", "petalos"):
+                    raise ValueError(f"danmaku no válido: {danmaku!r}")
+                danmaku = (danmaku, "o")
+            tramos.append({"danmaku": danmaku, "desde": float(t["desde"]), "nombre": str(t.get("nombre", "")),
                            "relleno": t["relleno"], "color": color,
                            "invertir": bool(t.get("invertir", False))})
         if not tramos:
@@ -608,26 +630,43 @@ class ConversorGuion:
     """Como Conversor en estilo brillo, pero cada tramo del guion tiene su
     relleno y su color. Necesita saber qué número de cuadro está dibujando.
 
+    Cada celda tiene un carácter y una clase, que decide su color:
+      0 vacía · 1 estela · 2 borde · 3 relleno · 4 luz · 5 danmaku · 6 rótulo
+      (+8 si todavía pertenece al tramo anterior, durante una transición)
+
     salida: "tk" ([texto, color, ...]), "ansi" o "ass".
     """
     multicolor, estilo = False, "brillo"
+    INTENSIDAD = {1: 0.38, 2: 0.62, 3: 1.0, 5: 0.5}
 
-    def __init__(self, cols, filas, tramos, fps, salida):
+    def __init__(self, cols, filas, tramos, fps, salida, efectos=True):
         self.cols, self.filas, self.fps, self.salida = cols, filas, fps, salida
-        self.tramos, self.tam = tramos, cols * filas
+        self.tramos, self.tam, self.efectos = tramos, cols * filas, efectos
         self.pix_fmt = "gray"
         self.inicios = [round(t["desde"] * fps) for t in tramos]
         self.dura = max(1, round(TRANSICION * fps))
-        azar = random.Random(9)   # orden (fijo) en que aparecen los caracteres nuevos
-        self.orden = [azar.random() for _ in range(self.tam)]
+        # Segundo en que apareció cada nombre (Flandre ocupa dos tramos seguidos)
+        self.entradas = []
+        for i, t in enumerate(tramos):
+            sigue = i and t["nombre"] == tramos[i - 1]["nombre"]
+            self.entradas.append(self.entradas[-1] if sigue else t["desde"])
+        # La luz de las transiciones cruza en diagonal: cuándo llega a cada celda
+        self.llegada = [0.75 * x / cols + 0.25 * y / filas
+                        for y in range(filas) for x in range(cols)]
+        self.franja = [x * FRANJAS_ARCOIRIS // cols for x in range(cols)]
+        # Tablas de brillo -> brillo (o clase) para bytes.translate
+        self.negativo = bytes(255 - i for i in range(256))
+        resto = ESTELA ** (30 / fps)
+        self.apagar = bytes(int(i * resto) for i in range(256))
+        self.clases = bytes(0 if i < 14 else 2 if i < 215 else 3 for i in range(256))
+        self.tabla_estela = {i: c for i, c in enumerate(tabla_caracteres("  .:-=+", False))}
+        self.estela, self.ultimo = None, None
         self._crear_tablas()
 
     def _crear_tablas(self):
-        self.tablas = []
-        for t in self.tramos:
-            rampa = "  " if t["relleno"] == " " else RAMPA_GUION + t["relleno"]
-            self.tablas.append([dict(enumerate(tabla_caracteres(rampa, inv)))
-                                for inv in (False, True)])
+        self.tablas = [dict(enumerate(tabla_caracteres(
+            "  " if t["relleno"] == " " else RAMPA_GUION + t["relleno"], False)))
+            for t in self.tramos]
 
     def sustituir(self, cambios):
         for t in self.tramos:
@@ -637,56 +676,140 @@ class ConversorGuion:
     def filtro(self, fps):
         return f"fps={fps},scale={self.cols}:{self.filas}:flags=area,format=gray"
 
-    def _color(self, i, franja, n):
-        color = self.tramos[i]["color"]
-        if color != "arcoiris":
-            return color_rgb(color)
-        tono = (franja / FRANJAS_ARCOIRIS + n / self.fps * 0.12) % 1.0
-        # 60 tonos: suficientes para que no se note y pocos para Tkinter
-        return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(round(tono * 60) / 60, 0.55, 1.0))
-
     def __call__(self, datos, n):
         i = max(0, bisect.bisect_right(self.inicios, n) - 1)
-        crudo, invertir = datos.decode("latin-1"), self.tramos[i]["invertir"]
-        chars = crudo.translate(self.tablas[i][invertir])
-        # Transición: los caracteres nuevos van apareciendo entre los viejos
-        # mientras el color pasa de uno a otro. El corte claro/oscuro del video
-        # es instantáneo, así que los dos usan ya el "invertir" nuevo.
-        avance = min(1.0, (n - self.inicios[i] + 1) / (self.dura + 1)) if i else 1.0
-        pasando = avance < 1.0
-        if pasando:
-            viejos = crudo.translate(self.tablas[i - 1][invertir])
-            chars = "".join([c if o < avance else v
-                             for c, v, o in zip(chars, viejos, self.orden)])
-        arcoiris = "arcoiris" in (self.tramos[i]["color"],
-                                  self.tramos[i - 1]["color"] if pasando else None)
-        franjas = min(FRANJAS_ARCOIRIS, self.cols) if arcoiris else 1
-        colores = []
-        for f in range(franjas):
-            rgb = self._color(i, f, n)
-            if pasando:
-                rgb = tuple(int(a + (b - a) * avance)
-                            for a, b in zip(self._color(i - 1, f, n), rgb))
-            colores.append("#%02x%02x%02x" % rgb)
-        return self._formatear(chars, colores)
+        tramo, segundo = self.tramos[i], n / self.fps
+        # El corte claro/oscuro del video es instantáneo: a partir de aquí,
+        # lo claro es siempre el personaje.
+        brillo = datos.translate(self.negativo) if tramo["invertir"] else datos
+        chars = list(brillo.decode("latin-1").translate(self.tablas[i]))
+        clases = bytearray(brillo.translate(self.clases))
+        if tramo["relleno"] == " ":
+            clases = bytearray(self.tam)
+        avance = (n - self.inicios[i] + 1) / (self.dura + 1) if i else 1.0
+        if avance < 1.0:
+            self._transicion(brillo, chars, clases, i, avance)
+        if self.efectos:
+            self._estela(brillo, chars, clases, n)
+            if tramo["danmaku"]:
+                self._danmaku(chars, clases, tramo["danmaku"], segundo, segundo - self.entradas[i])
+            if tramo["nombre"]:
+                fin = self.tramos[i + 1]["desde"] if i + 1 < len(self.tramos) else math.inf
+                if i + 1 < len(self.tramos) and self.tramos[i + 1]["nombre"] == tramo["nombre"]:
+                    fin = math.inf
+                self._rotulo(chars, clases, tramo, segundo - self.entradas[i], fin - segundo)
+        return self._formatear("".join(chars), clases, i, segundo)
 
-    def _formatear(self, chars, colores):
-        c, franjas = self.cols, len(colores)
-        lineas = [chars[y:y + c] for y in range(0, self.tam, c)]
-        if franjas == 1:
-            partes = [("\n".join(lineas), colores[0])]
+    # ---- efectos ----------------------------------------------------------- #
+    def _transicion(self, brillo, chars, clases, i, avance):
+        """Una franja de luz cruza la silueta y cambia el relleno a su paso."""
+        viejos = brillo.decode("latin-1").translate(self.tablas[i - 1])
+        clases_viejas = brillo.translate(self.clases)
+        apagado = self.tramos[i - 1]["relleno"] == " "
+        frente = avance * 1.12
+        for k, llega in enumerate(self.llegada):
+            if llega > frente:
+                chars[k] = viejos[k]
+                clases[k] = 0 if apagado or not clases_viejas[k] else clases_viejas[k] + 8
+            elif llega > frente - 0.09 and clases[k]:
+                clases[k] = 4
+
+    def _estela(self, brillo, chars, clases, n):
+        """Lo que se mueve deja un rastro que se apaga poco a poco."""
+        if self.estela is None or n != self.ultimo + 1:   # al empezar o al saltar
+            self.estela = bytes(self.tam)
+        rastro = self.estela.translate(self.apagar)
+        self.estela, self.ultimo = bytes(map(max, brillo, rastro)), n
+        for k, c in enumerate(rastro.decode("latin-1").translate(self.tabla_estela)):
+            if c != " " and not clases[k]:
+                chars[k], clases[k] = c, 1
+
+    def _danmaku(self, chars, clases, danmaku, segundo, edad):
+        """Balas detrás del personaje. Salen con el pulso de la canción y solo
+        dependen del segundo, así que al saltar quedan donde toca."""
+        patron, bala = danmaku
+        cols, filas = self.cols, self.filas
+        puntos = []
+        if patron == "petalos":
+            for k in range(cols // 3):
+                vida = segundo * (0.13 + 0.05 * (k % 4)) + k * 0.618
+                x = (k * 0.7548 + vida * 0.35 + 0.02 * math.sin(segundo * 2 + k)) % 1.0
+                puntos.append((x * cols, vida % 1.0 * filas))
         else:
-            cortes = [round(c * f / franjas) for f in range(franjas + 1)]
-            partes = []
-            for y, linea in enumerate(lineas):
-                for f in range(franjas):
-                    texto = linea[cortes[f]:cortes[f + 1]]
-                    if f == franjas - 1 and y < self.filas - 1:
-                        texto += "\n"
-                    if partes and not texto.strip():   # lo vacío no necesita color
-                        partes[-1] = (partes[-1][0] + texto, partes[-1][1])
-                    else:
-                        partes.append((texto, colores[f]))
+            cada = 60.0 / PULSO[0] * (2 if patron == "anillos" else 0.5)
+            brazos = 20 if patron == "anillos" else 4
+            tanda = math.floor((segundo - PULSO[1]) / cada)
+            while True:
+                nacio = PULSO[1] + tanda * cada
+                radio = (segundo - nacio) * cols * 0.24
+                if radio > cols * 0.66:
+                    break
+                giro = tanda * (0.157 if patron == "anillos" else 0.29)
+                for b in range(brazos):
+                    angulo = giro + 2 * math.pi * b / brazos
+                    puntos.append((cols * 0.5 + radio * math.cos(angulo),
+                                   filas * 0.45 + radio * 0.5 * math.sin(angulo)))
+                tanda -= 1
+        visibles = max(0.0, min(1.0, (edad - 1.0) / 1.5))   # entran poco a poco
+        for j, (x, y) in enumerate(puntos):
+            x, y = int(x), int(y)
+            if 0 <= x < cols and 0 <= y < filas and j * 0.618 % 1.0 < visibles:
+                k = y * cols + x
+                if not clases[k]:
+                    chars[k], clases[k] = bala, 5
+
+    def _rotulo(self, chars, clases, tramo, edad, queda):
+        """El nombre, como al declarar una spell card: se escribe letra a letra
+        y se borra antes de que llegue el siguiente."""
+        texto = f" {tramo['relleno']} {tramo['nombre']} "
+        letras = int(min(edad * 22, (3.2 - edad) * 30, queda * 30))
+        if letras <= 0 or len(texto) + 2 > self.cols or self.filas < 6:
+            return
+        k = (self.filas - 2) * self.cols + 1
+        for c in texto[:letras]:
+            chars[k], clases[k] = c, 6
+            k += 1
+
+    # ---- color ------------------------------------------------------------- #
+    def _color(self, i, clase, fila, columna, segundo):
+        if clase >= 8:
+            i, clase = max(0, i - 1), clase - 8
+        color = self.tramos[i]["color"]
+        if color == "arcoiris":
+            tono = (self.franja[columna] / FRANJAS_ARCOIRIS + segundo * 0.12) % 1.0
+            rgb = [v * 255 for v in colorsys.hsv_to_rgb(tono, 0.55, 1.0)]
+        else:
+            rgb = color_rgb(color)
+        if clase in (4, 6):     # luz: casi blanco
+            rgb = [v + (255 - v) * 0.8 for v in rgb]
+        elif self.efectos:
+            fuerza = self.INTENSIDAD[clase]
+            if clase == 3:      # degradado que baja despacio por la silueta
+                fuerza = 0.8 + 0.2 * math.sin(2 * math.pi * (fila / self.filas - segundo * 0.25))
+            rgb = [v * fuerza for v in rgb]
+        # Menos tonos distintos = menos etiquetas para Tkinter
+        return "#%02x%02x%02x" % tuple(min(255, int(v / 12 + 0.5) * 12) for v in rgb)
+
+    def _formatear(self, chars, clases, i, segundo):
+        c = self.cols
+        por_columna = any(self.tramos[j]["color"] == "arcoiris" for j in (i, max(0, i - 1)))
+        partes = []
+        for y in range(self.filas):
+            linea, x = chars[y * c:(y + 1) * c], 0
+            fila = clases[y * c:(y + 1) * c]
+            while x < c:
+                fin, clase = x + 1, fila[x]
+                while fin < c and fila[fin] == clase and not (
+                        por_columna and clase and self.franja[fin] != self.franja[x]):
+                    fin += 1
+                texto = linea[x:fin] + ("\n" if fin == c and y < self.filas - 1 else "")
+                color = (self._color(i, clase, y, x, segundo) if clase
+                         else partes[-1][1] if partes else "#000000")
+                if partes and partes[-1][1] == color:
+                    partes[-1][0] += texto
+                else:
+                    partes.append([texto, color])
+                x = fin
         if self.salida == "tk":
             return [x for parte in partes for x in parte]
         if self.salida == "ansi":
@@ -1299,6 +1422,9 @@ class ReproductorVentana:
         self.pantalla.configure(image=self._ampliada)
 
     def _dibujar_guion(self, partes):
+        if len(self._etiquetas) > 800:   # que no se acumulen para siempre
+            self.pantalla.tag_delete(*self._etiquetas)
+            self._etiquetas.clear()
         for color in set(partes[1::2]) - self._etiquetas:   # una etiqueta por color
             self.pantalla.tag_configure(color, foreground=color)
             self._etiquetas.add(color)
@@ -1636,6 +1762,8 @@ def crear_parser():
                         f"{', '.join(GUIONES)}, o la ruta de un .json ({GUION})")
     g.add_argument("--no-guion", dest="guion", action="store_const", const=None,
                    help="anula el GUION de la configuración")
+    g.add_argument("--efectos", action=si_no, default=EFECTOS,
+                   help="con --guion: estela, degradado, danmaku y rótulos")
     g.add_argument("--multicolor", action=si_no, default=MULTICOLOR,
                    help="cada carácter con el color del video original")
     g = p.add_argument_group("apariencia")
@@ -1765,7 +1893,7 @@ def main(propia=False):
 
     def conversor(salida):
         if args.guion:
-            return ConversorGuion(cols, filas, args.guion, args.fps, salida)
+            return ConversorGuion(cols, filas, args.guion, args.fps, salida, args.efectos)
         return Conversor(cols, filas, args.rampa, args.invertir, args.multicolor,
                          salida, args.estilo, args.sensibilidad, args.color, args.fondo)
 

@@ -276,7 +276,7 @@ IMAGEN
 APARIENCIA
 --color COLOR           Color del texto: "#RRGGBB" o un nombre
 --fondo COLOR           Color del fondo (ventana y exportación)
---letra N               Tamaño de letra inicial en la ventana. Def.: 7
+--letra N               Tamaño de letra inicial en la ventana. Def.: 10
 --fuente NOMBRE         Tipo de letra. Por defecto: automático
 --ajustar / --no-ajustar          Ajuste automático al tamaño disponible
 
@@ -450,6 +450,7 @@ sudo apt install python3-tk
 
 **v3.2** (2026-12-22)
 - [x] Guion: con `--guion touhou`, cada personaje de Bad Apple!! se dibuja con su propio símbolo y color, con transiciones suaves. También acepta guiones propios en `.json`. Funciona en ventana, terminal y al exportar.
+- [x] La ventana se abre más grande y centrada (`POSICION` en la configuración).
 
 **v3.1** (2026-11-21)
 - [x] Estilo nuevo: medios bloques (`▀ ▄`) con `--estilo bloques`. Dobla las filas y, con `--multicolor`, cada carácter lleva dos colores. Funciona en ventana, terminal y al exportar.

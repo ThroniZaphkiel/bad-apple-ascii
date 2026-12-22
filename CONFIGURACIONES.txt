@@ -179,15 +179,20 @@ Formato:
                  consola.
 
  TAMANO_LETRA              |  --letra N
-   Defecto ..... 7
+   Defecto ..... 10
    Rango ....... 4 - 12 (mínimo 2)
    Qué hace .... Tamaño de letra con el que se abre la ventana. Con el
                  ajuste automático, luego se adapta solo al tamaño de la
                  ventana. Se puede cambiar en vivo con + y -.
    Nota ........ En el estilo bloques es el tamaño de cada píxel (en la
-                 barra de estado sale como "píxel 7").
+                 barra de estado sale como "píxel 10").
    Nota ........ En el modo terminal no tiene efecto: cambia la fuente de la
                  consola (Ctrl + rueda del ratón en Windows Terminal).
+
+ POSICION                  |  (solo en el archivo)
+   Defecto ..... (0.5, 0.45)
+   Qué hace .... Dónde queda el centro de la ventana al abrirse: ancho y alto
+                 de la pantalla, de 0 a 1. (0.5, 0.5) es justo en medio.
 
  FUENTE                    |  --fuente "NOMBRE"
    Defecto ..... None (automática)

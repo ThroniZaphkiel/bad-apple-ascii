@@ -59,7 +59,8 @@ VIDEO          = "badapple.mp4"  # video que se abre si no escribes ninguno
 ESTILO         = "brillo"    # "brillo" (rampa), "bordes" (/ | \ -), "braille" (⣿)
                              # o "bloques" (▀▄: doble de filas; ideal con MULTICOLOR)
 COLUMNAS       = 100         # ancho en caracteres: más = más detalle (60-200)
-TAMANO_LETRA   = 7           # tamaño de letra inicial en la ventana (4-12)
+TAMANO_LETRA   = 10          # tamaño de letra inicial en la ventana (4-12)
+POSICION       = (0.5, 0.45) # centro de la ventana al abrir: (0.5, 0.5) = en medio
 FUENTE         = None        # None = automática. Ej: "Consolas", "Cascadia Mono"
 COLOR_TEXTO    = "#ffffff"   # "#rrggbb" o un nombre: "verde", "ambar", "red"...
 COLOR_FONDO    = "#000000"   # negro
@@ -1199,7 +1200,15 @@ class ReproductorVentana:
         if limitar_a_pantalla:
             ancho = min(ancho, int(self.root.winfo_screenwidth() * 0.92))
             alto = min(alto, int(self.root.winfo_screenheight() * 0.85))
-        self.root.geometry(f"{ancho}x{alto}")
+        lugar = ""
+        if limitar_a_pantalla:   # solo al abrir; luego se queda donde la pongas
+            pw, ph = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            marco = 32   # barra de título
+            x = min(max(0, int(pw * POSICION[0] - ancho / 2)), max(0, pw - ancho))
+            y = min(max(0, int(ph * POSICION[1] - (alto + marco) / 2)),
+                    max(0, int(ph * 0.95) - alto - marco))
+            lugar = f"+{x}+{y}"
+        self.root.geometry(f"{ancho}x{alto}{lugar}")
 
     def _al_redimensionar(self, _evento):
         if not self.auto:

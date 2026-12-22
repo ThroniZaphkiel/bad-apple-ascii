@@ -21,6 +21,7 @@ Uso:
   python bad_apple.py --estilo bordes          # contornos con / | \\ -
   python bad_apple.py --estilo bloques --multicolor  # medios bloques ▀▄ a color
   python bad_apple.py --cols 150 --multicolor  # cada letra con su color
+  python bad_apple.py --guion touhou           # cada personaje con su símbolo
   python bad_apple.py --terminal --bucle       # en la consola, repitiendo
   python bad_apple.py --precargar              # convierte todo antes (más fluido)
   python bad_apple.py --exportar salida.mp4    # guarda la animación como video
@@ -33,12 +34,15 @@ Teclas (terminal):  Espacio = pausa   ← → ↑ ↓ Inicio = saltar   Q o Esc 
 """
 
 import argparse
+import bisect
+import colorsys
 import gzip
 import hashlib
 import json
 import math
 import os
 import queue
+import random
 import re
 import shutil
 import subprocess
@@ -55,7 +59,8 @@ VIDEO          = "badapple.mp4"  # video que se abre si no escribes ninguno
 ESTILO         = "brillo"    # "brillo" (rampa), "bordes" (/ | \ -), "braille" (⣿)
                              # o "bloques" (▀▄: doble de filas; ideal con MULTICOLOR)
 COLUMNAS       = 100         # ancho en caracteres: más = más detalle (60-200)
-TAMANO_LETRA   = 7           # tamaño de letra inicial en la ventana (4-12)
+TAMANO_LETRA   = 10          # tamaño de letra inicial en la ventana (4-12)
+POSICION       = (0.5, 0.45) # centro de la ventana al abrir: (0.5, 0.5) = en medio
 FUENTE         = None        # None = automática. Ej: "Consolas", "Cascadia Mono"
 COLOR_TEXTO    = "#ffffff"   # "#rrggbb" o un nombre: "verde", "ambar", "red"...
 COLOR_FONDO    = "#000000"   # negro
@@ -67,6 +72,7 @@ CON_AUDIO      = True        # False = sin sonido
 RETRASO_AUDIO  = 0.0         # ajuste fino (s): súbelo si el sonido va adelantado
 EN_TERMINAL    = False       # True = dibuja en la consola, no en ventana
 MULTICOLOR     = False       # True = cada carácter con el color del video
+GUION          = None        # "touhou" = cada personaje con su símbolo y color
 BUCLE          = False       # True = vuelve a empezar al terminar
 AJUSTE_AUTO    = True        # True = la letra se adapta al tamaño disponible
 PRECARGAR      = False       # True = convierte todo antes de reproducir
@@ -499,6 +505,193 @@ class Conversor:
 
 
 # --------------------------------------------------------------------------- #
+#  Guion: el carácter de relleno y el color cambian según el momento del video
+# --------------------------------------------------------------------------- #
+# Cada tramo: (segundo en que empieza, nombre, relleno, color, invertir).
+#   relleno   el carácter que llena la silueta. " " = pantalla vacía.
+#   color     "#rrggbb", un nombre de NOMBRES_COLOR o "arcoiris".
+#   invertir  True cuando la silueta es negra sobre blanco, para que siempre
+#             se dibuje el personaje y no el fondo.
+# Tiempos del PV de siluetas de Bad Apple!! (3:39).
+GUIONES = {
+    "touhou": [
+        (0.0,    "",             " ", "#ff6b7d", False),
+        (0.9,    "Reimu",        "$", "#ff6b7d", True),    # la caja de donaciones
+        (14.8,   "Marisa",       "*", "#ffe27a", False),   # sus estrellas
+        (27.333, "Patchouli",    "§", "#c08cff", True),    # los párrafos de sus libros
+        (36.4,   "Remilia",      "V", "#ff3b5c", True),    # colmillos
+        (42.1,   "Sakuya",       "†", "#e8eefc", False),   # cuchillos
+        (50.2,   "Flandre",      "♦", "arcoiris", False),  # los cristales de sus alas
+        (56.2,   "Flandre",      "♦", "arcoiris", True),
+        (57.17,  "Youmu",        "X", "#a8f0d0", False),   # dos espadas cruzadas
+        (62.9,   "Yuyuko",       "@", "#ff9ecb", False),   # la espiral de su gorro
+        (70.6,   "Komachi",      "¢", "#ff8a66", False),   # el pago por cruzar el río
+        (78.0,   "Eiki",         "%", "#8fe3b4", False),   # blanco o negro, dos mitades
+        (83.4,   "Mokou",        "W", "#ff8f3f", False),   # llamas
+        (92.6,   "Keine",        "O", "#8fb8ff", False),   # la luna llena
+        (98.9,   "Eirin",        "+", "#c3ccff", False),   # medicina
+        (105.0,  "Kaguya",       "5", "#ffb3d9", False),   # las cinco peticiones imposibles
+        (111.0,  "",             " ", "#ffb3d9", False),
+        (111.6,  "Prismriver",   "♪", "#a8e0ff", True),    # el trío de músicas
+        (119.45, "Chen",         "2", "#ffb84d", True),    # dos colas
+        (120.74, "Ran",          "9", "#ffd24a", False),   # nueve colas
+        (121.5,  "Tewi",         "7", "#ffc9de", True),    # la suerte
+        (122.44, "Reisen",       "Y", "#d0a6ff", False),   # orejas de conejo
+        (124.8,  "Momiji",       "A", "#ff7a52", False),   # "awoo"
+        (126.35, "Momiji",       "A", "#ff7a52", True),
+        (127.4,  "Sanae",        "¥", "#7de08a", True),    # la silueta de su gohei
+        (131.6,  "Hina",         "e", "#e8788a", True),    # gira sin parar
+        (132.9,  "Kanako",       "H", "#8aa4ff", True),    # sus pilares (onbashira)
+        (135.9,  "Suwako",       "Q", "#e6cf83", True),    # el sombrero con ojos
+        (139.5,  "Yukari",       "0", "#bd86ff", True),    # los ojos del gap
+        (141.54, "Yukari",       "0", "#bd86ff", False),
+        (147.3,  "Tenshi",       "o", "#74baff", False),   # los melocotones del sombrero
+        (154.47, "Aya",          "N", "#ff9a8a", True),    # noticias
+        (160.6,  "Suika",        "8", "#ffb066", True),    # su calabaza de sake
+        (168.1,  "Alice",        "♥", "#9fc4ff", True),    # sus muñecas
+        (176.6,  "Nitori",       "¤", "#5ad1e6", True),    # engranajes
+        (180.37, "Yuuka",        "☼", "#e4ff8a", False),   # girasoles
+        (188.2,  "Elly",         "J", "#e7a6ff", False),   # la guadaña
+        (195.9,  "Reimu PC-98",  "$", "#c99aff", False),
+        (204.1,  "Marisa PC-98", "*", "#ffcf5e", True),
+        (209.4,  "Yin-yang",     "@", "#ffffff", False),
+        (213.4,  "Marisa",       "*", "#ffe27a", False),
+        (215.3,  "Reimu",        "$", "#ff6b7d", True),
+        (217.2,  "",             " ", "#ff6b7d", True),
+    ],
+}
+DURACION_GUION = {"touhou": 219}   # segundos del video para el que se escribió
+RAMPA_GUION = " .:-=+*"  # bordes suaves de la silueta; al final va el relleno
+TRANSICION = 0.45        # segundos que tarda en pasar de un tramo al siguiente
+FRANJAS_ARCOIRIS = 18    # columnas de color del arcoíris
+SUSTITUTOS = {"†": "+", "♦": "#", "♪": "d", "♥": "&", "☼": "*"}  # si la fuente no los alinea
+
+
+def cargar_guion(nombre):
+    """Lee un guion incluido o un .json: [{"desde": 0, "relleno": "$",
+    "color": "#ff6b7d", "invertir": true, "nombre": "Reimu"}, ...]"""
+    claves = ("desde", "nombre", "relleno", "color", "invertir")
+    if nombre in GUIONES:
+        return [dict(zip(claves, t)) for t in GUIONES[nombre]]
+    if not os.path.isfile(nombre):
+        sys.exit(f"No encuentro el guion {nombre!r}. Usa {', '.join(GUIONES)} "
+                 "o la ruta de un archivo .json.")
+    try:
+        with open(nombre, encoding="utf-8-sig") as f:
+            datos = json.load(f)
+        tramos = []
+        for t in datos:
+            color = t.get("color", "#ffffff")
+            if color != "arcoiris":
+                color = resolver_color(color)
+            if color is None:
+                raise ValueError(f"color no válido: {t['color']!r}")
+            if len(t["relleno"]) != 1:
+                raise ValueError(f"el relleno debe ser un solo carácter: {t['relleno']!r}")
+            tramos.append({"desde": float(t["desde"]), "nombre": str(t.get("nombre", "")),
+                           "relleno": t["relleno"], "color": color,
+                           "invertir": bool(t.get("invertir", False))})
+        if not tramos:
+            raise ValueError("no tiene ningún tramo")
+    except KeyError as e:
+        sys.exit(f"Error en el guion {nombre}: a un tramo le falta {e}")
+    except (OSError, ValueError, TypeError, AttributeError) as e:
+        sys.exit(f"Error en el guion {nombre}: {e}")
+    return sorted(tramos, key=lambda t: t["desde"])
+
+
+class ConversorGuion:
+    """Como Conversor en estilo brillo, pero cada tramo del guion tiene su
+    relleno y su color. Necesita saber qué número de cuadro está dibujando.
+
+    salida: "tk" ([texto, color, ...]), "ansi" o "ass".
+    """
+    multicolor, estilo = False, "brillo"
+
+    def __init__(self, cols, filas, tramos, fps, salida):
+        self.cols, self.filas, self.fps, self.salida = cols, filas, fps, salida
+        self.tramos, self.tam = tramos, cols * filas
+        self.pix_fmt = "gray"
+        self.inicios = [round(t["desde"] * fps) for t in tramos]
+        self.dura = max(1, round(TRANSICION * fps))
+        azar = random.Random(9)   # orden (fijo) en que aparecen los caracteres nuevos
+        self.orden = [azar.random() for _ in range(self.tam)]
+        self._crear_tablas()
+
+    def _crear_tablas(self):
+        self.tablas = []
+        for t in self.tramos:
+            rampa = "  " if t["relleno"] == " " else RAMPA_GUION + t["relleno"]
+            self.tablas.append([dict(enumerate(tabla_caracteres(rampa, inv)))
+                                for inv in (False, True)])
+
+    def sustituir(self, cambios):
+        for t in self.tramos:
+            t["relleno"] = cambios.get(t["relleno"], t["relleno"])
+        self._crear_tablas()
+
+    def filtro(self, fps):
+        return f"fps={fps},scale={self.cols}:{self.filas}:flags=area,format=gray"
+
+    def _color(self, i, franja, n):
+        color = self.tramos[i]["color"]
+        if color != "arcoiris":
+            return color_rgb(color)
+        tono = (franja / FRANJAS_ARCOIRIS + n / self.fps * 0.12) % 1.0
+        # 60 tonos: suficientes para que no se note y pocos para Tkinter
+        return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(round(tono * 60) / 60, 0.55, 1.0))
+
+    def __call__(self, datos, n):
+        i = max(0, bisect.bisect_right(self.inicios, n) - 1)
+        crudo, invertir = datos.decode("latin-1"), self.tramos[i]["invertir"]
+        chars = crudo.translate(self.tablas[i][invertir])
+        # Transición: los caracteres nuevos van apareciendo entre los viejos
+        # mientras el color pasa de uno a otro. El corte claro/oscuro del video
+        # es instantáneo, así que los dos usan ya el "invertir" nuevo.
+        avance = min(1.0, (n - self.inicios[i] + 1) / (self.dura + 1)) if i else 1.0
+        pasando = avance < 1.0
+        if pasando:
+            viejos = crudo.translate(self.tablas[i - 1][invertir])
+            chars = "".join([c if o < avance else v
+                             for c, v, o in zip(chars, viejos, self.orden)])
+        arcoiris = "arcoiris" in (self.tramos[i]["color"],
+                                  self.tramos[i - 1]["color"] if pasando else None)
+        franjas = min(FRANJAS_ARCOIRIS, self.cols) if arcoiris else 1
+        colores = []
+        for f in range(franjas):
+            rgb = self._color(i, f, n)
+            if pasando:
+                rgb = tuple(int(a + (b - a) * avance)
+                            for a, b in zip(self._color(i - 1, f, n), rgb))
+            colores.append("#%02x%02x%02x" % rgb)
+        return self._formatear(chars, colores)
+
+    def _formatear(self, chars, colores):
+        c, franjas = self.cols, len(colores)
+        lineas = [chars[y:y + c] for y in range(0, self.tam, c)]
+        if franjas == 1:
+            partes = [("\n".join(lineas), colores[0])]
+        else:
+            cortes = [round(c * f / franjas) for f in range(franjas + 1)]
+            partes = []
+            for y, linea in enumerate(lineas):
+                for f in range(franjas):
+                    texto = linea[cortes[f]:cortes[f + 1]]
+                    if f == franjas - 1 and y < self.filas - 1:
+                        texto += "\n"
+                    if partes and not texto.strip():   # lo vacío no necesita color
+                        partes[-1] = (partes[-1][0] + texto, partes[-1][1])
+                    else:
+                        partes.append((texto, colores[f]))
+        if self.salida == "tk":
+            return [x for parte in partes for x in parte]
+        if self.salida == "ansi":
+            return "".join(ansi_color(color) + texto for texto, color in partes)
+        return "".join("{\\c&H%02X%02X%02X&}" % color_rgb(color)[::-1] + escapar_ass(texto)
+                       for texto, color in partes)
+
+
+# --------------------------------------------------------------------------- #
 #  Fuentes de cuadros: ffmpeg en vivo o un archivo precargado
 # --------------------------------------------------------------------------- #
 class LectorFFmpeg:
@@ -506,6 +699,7 @@ class LectorFFmpeg:
 
     def __init__(self, ffmpeg, ruta, fps, conv, desde=0.0):
         self.conv = conv
+        self.cuadro = round(desde * fps)   # solo lo usa el guion
         salto = ["-ss", f"{desde:.3f}"] if desde > 0 else []
         self.proc = subprocess.Popen(
             [ffmpeg, "-v", "error", *salto, "-i", ruta, "-vf", conv.filtro(fps),
@@ -519,7 +713,11 @@ class LectorFFmpeg:
                 datos = leer(tam)
                 if len(datos) < tam:
                     break
-                yield self.conv(datos)
+                if isinstance(self.conv, ConversorGuion):
+                    yield self.conv(datos, self.cuadro)
+                    self.cuadro += 1
+                else:
+                    yield self.conv(datos)
         finally:
             self.cerrar()
 
@@ -931,6 +1129,14 @@ class ReproductorVentana:
             self._ultimo = None
             self.pantalla = tk.Label(self.lienzo, bg=args.fondo, bd=0, padx=0, pady=0)
             self.dibujar = self._dibujar_bloques
+        elif args.guion:
+            self.pantalla = tk.Text(
+                self.lienzo, font=self.fuente, fg=args.color, bg=args.fondo,
+                width=cols, height=filas, bd=0, highlightthickness=0, padx=0, pady=0,
+                wrap="none", cursor="arrow", takefocus=0, insertwidth=0,
+                exportselection=0, selectbackground=args.fondo, state="disabled")
+            self._etiquetas = set()
+            self.dibujar = self._dibujar_guion
         elif args.multicolor:
             self.pantalla = tk.Text(
                 self.lienzo, font=self.fuente, fg=args.color, bg=args.fondo,
@@ -994,7 +1200,15 @@ class ReproductorVentana:
         if limitar_a_pantalla:
             ancho = min(ancho, int(self.root.winfo_screenwidth() * 0.92))
             alto = min(alto, int(self.root.winfo_screenheight() * 0.85))
-        self.root.geometry(f"{ancho}x{alto}")
+        lugar = ""
+        if limitar_a_pantalla:   # solo al abrir; luego se queda donde la pongas
+            pw, ph = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            marco = 32   # barra de título
+            x = min(max(0, int(pw * POSICION[0] - ancho / 2)), max(0, pw - ancho))
+            y = min(max(0, int(ph * POSICION[1] - (alto + marco) / 2)),
+                    max(0, int(ph * 0.95) - alto - marco))
+            lugar = f"+{x}+{y}"
+        self.root.geometry(f"{ancho}x{alto}{lugar}")
 
     def _al_redimensionar(self, _evento):
         if not self.auto:
@@ -1087,6 +1301,12 @@ class ReproductorVentana:
         tam = self.fuente.cget("size")
         self._ampliada = self._imagen.zoom(tam, tam)
         self.pantalla.configure(image=self._ampliada)
+
+    def _dibujar_guion(self, partes):
+        for color in set(partes[1::2]) - self._etiquetas:   # una etiqueta por color
+            self.pantalla.tag_configure(color, foreground=color)
+            self._etiquetas.add(color)
+        self._dibujar_color(partes)
 
     def _dibujar_color(self, partes):
         p = self.pantalla
@@ -1272,7 +1492,7 @@ def exportar_txt(args, conv, total, salida):
         for cuadro in LectorFFmpeg(args.ffmpeg, args.video, args.fps, conv):
             seg = n / args.fps
             f.write(f"\n--- cuadro {n + 1} · {mmss(seg)}.{int(seg * 100) % 100:02d} ---\n")
-            f.write(cuadro + ("\033[0m\n" if conv.multicolor else "\n"))
+            f.write(cuadro + ("\033[0m\n" if conv.salida == "ansi" else "\n"))
             n += 1
             if n % 25 == 0:
                 mostrar_progreso(n, total, t0, "Exportando")
@@ -1411,6 +1631,11 @@ def crear_parser():
     g.add_argument("--invertir", action=si_no, default=INVERTIR, help="invierte claro/oscuro")
     g.add_argument("--sensibilidad", type=int, default=SENSIBILIDAD,
                    help=f"estilo bordes: más bajo = más contornos ({SENSIBILIDAD})")
+    g.add_argument("--guion", default=GUION, metavar="NOMBRE",
+                   help="cada personaje con su símbolo y su color: "
+                        f"{', '.join(GUIONES)}, o la ruta de un .json ({GUION})")
+    g.add_argument("--no-guion", dest="guion", action="store_const", const=None,
+                   help="anula el GUION de la configuración")
     g.add_argument("--multicolor", action=si_no, default=MULTICOLOR,
                    help="cada carácter con el color del video original")
     g = p.add_argument_group("apariencia")
@@ -1464,6 +1689,17 @@ def main(propia=False):
                  "BadAppleASCII-consola.exe desde una terminal.")
     args = crear_parser().parse_args()
 
+    if args.guion:
+        ignoradas = [texto for texto, puesta in (
+            ("--estilo", args.estilo != "brillo"), ("--multicolor", args.multicolor),
+            ("--precargar", args.precargar)) if puesta]
+        if ignoradas:
+            print(f"Aviso: --guion usa el estilo brillo y se convierte en vivo; ignoro "
+                  f"{', '.join(ignoradas)}.")
+        args.estilo, args.multicolor, args.precargar = "brillo", False, False
+        duracion_guion = DURACION_GUION.get(args.guion)
+        args.guion = cargar_guion(args.guion)
+
     if args.limpiar_cache:
         shutil.rmtree(os.path.join(carpeta_programa(), CARPETA_CACHE), ignore_errors=True)
         print("Caché borrada.")
@@ -1511,6 +1747,9 @@ def main(propia=False):
 
     ancho, alto, fps_video, duracion, tiene_audio = info_video(args.ffprobe, args.video)
     args.fps = args.fps or min(fps_video, 60)
+    if args.guion and duracion_guion and abs(duracion - duracion_guion) > 2:
+        print(f"Aviso: el guion está hecho para un video de {mmss(duracion_guion)} y este dura "
+              f"{mmss(duracion)}: los personajes pueden no coincidir.")
     proporcion = alto / ancho * 0.5   # un carácter es ~2 veces más alto que ancho
     cols = args.cols
     if args.terminal and args.ajustar and not exportando:
@@ -1525,19 +1764,21 @@ def main(propia=False):
     total = max(1, round(duracion * args.fps))
 
     def conversor(salida):
+        if args.guion:
+            return ConversorGuion(cols, filas, args.guion, args.fps, salida)
         return Conversor(cols, filas, args.rampa, args.invertir, args.multicolor,
                          salida, args.estilo, args.sensibilidad, args.color, args.fondo)
 
     if exportando:
         ext = os.path.splitext(args.exportar)[1].lower()
         if ext == ".txt":
-            exportar_txt(args, conversor("ansi" if args.multicolor else "texto"),
+            exportar_txt(args, conversor("ansi" if args.multicolor or args.guion else "texto"),
                          total, args.exportar)
         else:
             exportar_video(args, conversor("ass"), total, duracion, tiene_audio, args.exportar)
         return
 
-    if args.multicolor:
+    if args.multicolor or args.guion:
         salida = "ansi" if args.terminal else "tk"
     else:   # en ventana, bloques es una imagen aunque sea de un solo color
         salida = "tk" if args.estilo == "bloques" and not args.terminal else "texto"
@@ -1559,6 +1800,11 @@ def main(propia=False):
         reproducir_terminal(args, sesion, cols, filas, duracion)
         return
     familia = elegir_familia(root, args.estilo, args.fuente)
+    if args.guion:   # cambia los símbolos que la fuente no tenga del mismo ancho
+        from tkinter import font as tkfont
+        fuente = tkfont.Font(root=root, family=familia, size=20)
+        conv.sustituir({a: b for a, b in SUSTITUTOS.items()
+                        if fuente.measure(a * 10) != fuente.measure("M" * 10)})
     if propia:
         ocultar_consola()   # abierto con doble clic: la consola sobra
     root.deiconify()

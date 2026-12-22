@@ -6,8 +6,9 @@
 *.avi
 *.gif
 *.wav
-# Excepción: el GIF de demostración del README (unos segundos, sin audio, en ASCII)
+# Excepción: los GIF de demostración del README (unos segundos, sin audio, en ASCII)
 !docs/demo.gif
+!docs/demo-guion.gif
 
 # Generados por el programa
 .cache_ascii/

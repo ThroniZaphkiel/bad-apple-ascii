@@ -19,7 +19,7 @@
 | **Lenguaje** | Python 3 (solo librería estándar) |
 | **Licencia** | MIT (ver [Licencia y créditos](#15-licencia-y-créditos)) |
 | **Archivo** | `bad_apple.py` |
-| **Versión** | 3.1 |
+| **Versión** | 3.2 |
 
 ---
 
@@ -34,6 +34,9 @@
    (o pon `ffmpeg.exe`, `ffprobe.exe` y `ffplay.exe` junto al programa).
 4. Consigue el video por tu cuenta (no viene incluido, ver [sección 3](#3-el-video-no-viene-incluido)) y guárdalo como `badapple.mp4` en la misma carpeta que el `.exe`.
 5. Doble clic en **`BadAppleASCII.exe`**. También puedes arrastrar cualquier video encima del `.exe`.
+
+> [!NOTE]
+> El [guion](#guion-cada-personaje-con-su-símbolo) (v3.2) está por ahora solo en la versión de Python; el `.exe` publicado es el 3.1.
 
 > [!NOTE]
 > Si Windows muestra *"Windows protegió su PC"* (SmartScreen), es porque el `.exe` no tiene firma digital: pulsa **Más información → Ejecutar de todas formas**. Si prefieres no hacerlo, usa la versión en Python ([sección 6](#6-requisitos-e-instalación)).
@@ -96,11 +99,11 @@ O usa cualquier otro video:
 python bad_apple.py "mi video.mp4"
 ```
 
-El repositorio de git ignora los archivos de video (`.mp4`, `.mkv`, `.gif`...), así que nunca se suben por accidente. La única excepción es el GIF de demostración de arriba (`docs/demo.gif`): unos segundos, sin audio y ya convertidos a ASCII.
+El repositorio de git ignora los archivos de video (`.mp4`, `.mkv`, `.gif`...), así que nunca se suben por accidente. La única excepción son los GIF de demostración de este README (carpeta `docs/`): unos segundos, sin audio y ya convertidos a ASCII.
 
 ## 4. Funciones
 
-- **Tres estilos de dibujo:**
+- **Cuatro estilos de dibujo:**
   - `brillo`: cada carácter según el brillo: `" .:-=+*#%@"`
   - `bordes`: contornos con `/ | \ -` sobre el relleno (o solo líneas)
   - `braille`: cada carácter son 2x4 puntos (`⣿`): 8 veces más detalle
@@ -109,10 +112,72 @@ El repositorio de git ignora los archivos de video (`.mp4`, `.mkv`, `.gif`...), 
 - Pausa, avanzar / retroceder con las flechas y barra de progreso en la que puedes hacer clic para ir a cualquier punto.
 - Pantalla completa con <kbd>F11</kbd> y ajuste automático de la letra.
 - Modo multicolor: cada carácter con el color del video (512 colores). Con `--estilo bloques`, dos colores por carácter.
+- Guion: cada personaje de Bad Apple!! se dibuja con su propio símbolo y color ([ver abajo](#guion-cada-personaje-con-su-símbolo)).
 - Bucle y precarga (convierte el video una vez y lo guarda en caché).
 - Exportar a `.mp4`, `.mkv`, `.webm`, `.gif` o `.txt`.
 - Colores por nombre (`verde`, `ambar`...) o en hexadecimal.
 - Versión `.exe` para Windows: doble clic, sin instalar Python.
+
+### Guion: cada personaje con su símbolo
+
+<div align="center">
+<img src="docs/demo-guion.gif" alt="Sakuya dibujada con cuchillos y Flandre con cristales de colores" width="548">
+</div>
+
+```
+python bad_apple.py --guion touhou
+```
+
+En el video original las siluetas pasan de un personaje a otro sin decir quién es quién. Con el guion, cada una se dibuja con un símbolo que la representa: Sakuya está hecha de cuchillos (`†`), Ran de nueves (`9`, por sus colas) y Flandre de cristales (`♦`) con los colores de sus alas.
+
+- Siempre se rellena el personaje, aunque el video cambie entre negro sobre blanco y blanco sobre negro.
+- De uno a otro no hay corte: los símbolos nuevos van apareciendo entre los viejos mientras cambia el color.
+- La barra de estado dice quién está en pantalla.
+
+<details>
+<summary><b>Todos los personajes y sus símbolos</b></summary>
+
+| Minuto | Personaje | Símbolo | Por qué |
+|---|---|:---:|---|
+| 00:00 | Reimu | `$` | la caja de donaciones |
+| 00:14 | Marisa | `*` | sus estrellas |
+| 00:27 | Patchouli | `§` | los párrafos de sus libros |
+| 00:36 | Remilia | `V` | colmillos |
+| 00:42 | Sakuya | `†` | cuchillos |
+| 00:50 | Flandre | `♦` | los cristales de sus alas |
+| 00:57 | Youmu | `X` | dos espadas cruzadas |
+| 01:02 | Yuyuko | `@` | la espiral de su gorro |
+| 01:10 | Komachi | `¢` | el pago por cruzar el río |
+| 01:18 | Eiki | `%` | blanco o negro: dos mitades |
+| 01:23 | Mokou | `W` | llamas |
+| 01:32 | Keine | `O` | la luna llena |
+| 01:38 | Eirin | `+` | medicina |
+| 01:45 | Kaguya | `5` | las cinco peticiones imposibles |
+| 01:51 | Prismriver | `♪` | el trío de músicas |
+| 01:59 | Chen | `2` | dos colas |
+| 02:00 | Ran | `9` | nueve colas |
+| 02:01 | Tewi | `7` | la suerte |
+| 02:02 | Reisen | `Y` | orejas de conejo |
+| 02:04 | Momiji | `A` | *awoo* |
+| 02:07 | Sanae | `¥` | la silueta de su gohei |
+| 02:11 | Hina | `e` | gira sin parar |
+| 02:12 | Kanako | `H` | sus pilares (onbashira) |
+| 02:15 | Suwako | `Q` | el sombrero con ojos |
+| 02:19 | Yukari | `0` | los ojos del gap |
+| 02:27 | Tenshi | `o` | los melocotones del sombrero |
+| 02:34 | Aya | `N` | noticias |
+| 02:40 | Suika | `8` | su calabaza de sake |
+| 02:48 | Alice | `♥` | sus muñecas |
+| 02:56 | Nitori | `¤` | engranajes |
+| 03:00 | Yuuka | `☼` | girasoles |
+| 03:08 | Elly | `J` | la guadaña |
+| 03:15 | Reimu PC-98 | `$` | otra vez las donaciones |
+| 03:24 | Marisa PC-98 | `*` | otra vez las estrellas |
+| 03:29 | Yin-yang | `@` | el orbe de Reimu |
+
+</details>
+
+Los tiempos son los del PV de siluetas de 3:39. Para otro video, escribe tu propio guion en un `.json` (preset B33 de [`CONFIGURACIONES.txt`](CONFIGURACIONES.txt)).
 
 ## 5. Contenido de la carpeta
 
@@ -124,7 +189,7 @@ El repositorio de git ignora los archivos de video (`.mp4`, `.mkv`, `.gif`...), 
 | `construir_exe.bat` | Compila las versiones `.exe` (ver [sección 8](#8-versión-exe-sin-instalar-python)). |
 | `icono.ico` | Icono del programa (una manzana hecha con ASCII). |
 | `LICENSE` | Licencia MIT del código (ver [sección 15](#15-licencia-y-créditos)). |
-| `docs/demo.gif` | El GIF de demostración de este README. |
+| `docs/` | Los GIF de demostración de este README. |
 | `.gitignore` | Lo que git no debe guardar (videos, caché, `.exe`). |
 | `badapple.mp4` | *(No incluido; ver [sección 3](#3-el-video-no-viene-incluido).)* |
 | `.cache_ascii\` | *(Se crea sola con `--precargar`.)* Se puede borrar con `python bad_apple.py --limpiar-cache` |
@@ -165,6 +230,7 @@ python bad_apple.py --estilo bordes            # contornos
 python bad_apple.py --estilo bloques --multicolor   # medios bloques a color
 python bad_apple.py --cols 150                 # más detalle
 python bad_apple.py --multicolor               # con los colores del video
+python bad_apple.py --guion touhou             # cada personaje con su símbolo
 python bad_apple.py --terminal                 # en la consola
 python bad_apple.py --color verde              # texto verde
 python bad_apple.py --bucle --precargar        # repetir, muy fluido
@@ -204,6 +270,8 @@ IMAGEN
 --rampa "TEXTO"         Caracteres de oscuro a claro (brillo y bordes)
 --invertir / --no-invertir        Intercambia claro y oscuro
 --sensibilidad N        Estilo bordes: más bajo = más contornos. Def.: 30
+--guion NOMBRE          Símbolo y color según el personaje: touhou o un .json
+--no-guion              Anula el guion puesto en el archivo
 --multicolor / --no-multicolor    Cada carácter con el color del video
 
 APARIENCIA
@@ -271,6 +339,7 @@ Los saltos funcionan también en pausa: se queda en pausa mostrando el nuevo pun
    - **braille:** el video se reescala a 2x4 píxeles por carácter. Cada punto se enciende si supera su umbral (una trama de Bayer de 2x4 que simula grises). Los 8 puntos se combinan con aritmética de enteros grandes, sin recorrer píxel a píxel.
    - **bloques:** el video se reescala a 1x2 píxeles por carácter. En la terminal, el píxel de arriba es el color de *fondo* del carácter y el de abajo el de un `▄` (o un espacio si son iguales). Al exportar, como los subtítulos no tienen fondo por carácter, se dibujan dos capas: `█` con el color de arriba y encima `▄` con el de abajo, con un contorno del mismo color para que no se vean costuras. En la ventana, cada medio bloque es exactamente un píxel, así que se dibuja como una imagen (`PhotoImage`) ampliada: se ve igual, sin las rayas que dejan algunas fuentes, y va unas 5-10 veces más rápido que con texto.
    - **multicolor:** el color se reduce a 512 tonos y los caracteres seguidos del mismo color se agrupan para dibujarlos de una vez.
+   - **guion** (clase `ConversorGuion`): es el estilo brillo con una tabla de 256 entradas por tramo. El número de cuadro dice qué tramo toca, así que al saltar con las flechas sale siempre el personaje correcto. En las transiciones se mezclan la tabla vieja y la nueva en un orden aleatorio fijo.
 
 4. **Precarga** (opcional). Los cuadros convertidos se guardan comprimidos en `.cache_ascii\`. Hay una caché distinta por cada combinación de ajustes.
 
@@ -380,6 +449,9 @@ sudo apt install python3-tk
 
 ## 14. Historial de cambios e ideas
 
+**v3.2** (2026-12-22)
+- [x] Guion: con `--guion touhou`, cada personaje de Bad Apple!! se dibuja con su propio símbolo y color, con transiciones suaves. También acepta guiones propios en `.json`. Funciona en ventana, terminal y al exportar.
+
 **v3.1** (2026-11-21)
 - [x] Estilo nuevo: medios bloques (`▀ ▄`) con `--estilo bloques`. Dobla las filas y, con `--multicolor`, cada carácter lleva dos colores. Funciona en ventana, terminal y al exportar.
 
@@ -410,7 +482,7 @@ sudo apt install python3-tk
 - **"Bad Apple!!"** es una composición original de ZUN (Team Shanghai Alice), del juego *Touhou Project 4: Lotus Land Story*.
 - La versión cantada pertenece a **Alstroemeria Records** (feat. nomico).
 - El video de sombras original es obra de sus creadores en Nico Nico Douga (**Anira** y colaboradores): <https://www.nicovideo.jp/watch/sm8628149>
-- Todo el contenido de Touhou Project y la música pertenecen a sus respectivos dueños. Este es un proyecto de fans sin fines de lucro: no distribuye ni el video ni la música. Solo incluye un GIF de demostración de unos segundos, sin audio y convertido a ASCII.
+- Todo el contenido de Touhou Project y la música pertenecen a sus respectivos dueños. Este es un proyecto de fans sin fines de lucro: no distribuye ni el video ni la música. Solo incluye dos GIF de demostración de unos segundos, sin audio y convertidos a ASCII.
 - Herramientas: Python, [FFmpeg](https://ffmpeg.org) y PyInstaller.
 
 ### Licencia del código

@@ -1,6 +1,6 @@
 ===============================================================================
                     BAD APPLE!! ASCII PLAYER — CONFIGURACIONES
-                                 (versión 3.1)
+                                 (versión 3.2)
 ===============================================================================
 
 Este archivo tiene dos partes:
@@ -133,6 +133,20 @@ Formato:
                  PRECARGAR o menos columnas.
    Nota ........ Con el estilo bloques, cada carácter tiene DOS colores
                  (arriba y abajo): el doble de resolución de color.
+
+ GUION                     |  --guion NOMBRE  /  --no-guion
+   Defecto ..... None (sin guion)
+   Valores ..... "touhou" o la ruta de un archivo .json (ver el preset B33).
+   Qué hace .... Cambia el carácter de relleno y el color según el momento
+                 del video. Con "touhou", cada personaje de Bad Apple!! se
+                 dibuja con su símbolo: Reimu $, Marisa *, Sakuya †...
+                 La lista completa está en el README.
+   Nota ........ Usa siempre el estilo brillo. Ignora RAMPA, INVERTIR,
+                 COLOR_TEXTO, MULTICOLOR y PRECARGAR.
+   Nota ........ Los tiempos de "touhou" son los del PV de 3:39. Si tu copia
+                 dura distinto, el programa avisa.
+   Nota ........ Si la fuente no tiene un símbolo del mismo ancho que las
+                 letras, la ventana lo cambia por otro parecido († por +).
 
  FPS                       |  --fps N
    Defecto ..... None (usa los FPS del video, con un máximo de 60)
@@ -654,7 +668,55 @@ Cada preset tiene:
       COLOR_FONDO = "#0f380f"
 
 -------------------------------------------------------------------------------
- B31. CON LOS .EXE
+ B31. GUION TOUHOU (cada personaje con su símbolo)
+-------------------------------------------------------------------------------
+  El fondo azul muy oscuro hace resaltar los colores.
+
+  > COMANDO
+      python bad_apple.py --guion touhou --cols 90 --fondo "#05070f"
+
+  > ARCHIVO
+      GUION = "touhou"
+      COLUMNAS = 90
+      COLOR_FONDO = "#05070f"
+
+  Variante exportada:  añade --exportar bad_apple_touhou.mp4 --alto-exportar 1080
+
+-------------------------------------------------------------------------------
+ B32. CIRNO (relleno de nueves)
+-------------------------------------------------------------------------------
+  No sale en el video, pero la más fuerte no podía faltar.
+
+  > COMANDO
+      python bad_apple.py --rampa " .:-=+*#%9" --color "#9fe8ff" --fondo "#05070f"
+
+  > ARCHIVO
+      RAMPA = " .:-=+*#%9"
+      COLOR_TEXTO = "#9fe8ff"
+      COLOR_FONDO = "#05070f"
+
+-------------------------------------------------------------------------------
+ B33. TU PROPIO GUION
+-------------------------------------------------------------------------------
+  Guarda esto como mi_guion.json (con codificación UTF-8) y cámbialo:
+
+      [
+        {"desde": 0,  "nombre": "Inicio", "relleno": "#", "color": "cian"},
+        {"desde": 12, "nombre": "Coro",   "relleno": "*", "color": "arcoiris"},
+        {"desde": 20, "relleno": "o", "color": "#ffd24a", "invertir": true}
+      ]
+
+      desde ...... segundo en que empieza el tramo
+      relleno .... un solo carácter (un espacio deja la pantalla vacía)
+      color ...... "#rrggbb", un nombre de color o "arcoiris"
+      invertir ... true si la silueta es negra sobre fondo blanco (opcional)
+      nombre ..... lo que sale en la barra de estado (opcional)
+
+  > COMANDO
+      python bad_apple.py "mi video.mp4" --guion mi_guion.json
+
+-------------------------------------------------------------------------------
+ B34. CON LOS .EXE
 -------------------------------------------------------------------------------
   Los presets de arriba sirven igual con la versión de consola: cambia
   "python bad_apple.py" por "BadAppleASCII-consola.exe".
